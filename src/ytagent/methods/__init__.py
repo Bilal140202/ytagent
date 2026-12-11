@@ -10,9 +10,9 @@ the Truth Agent's ranked list.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
-from .base import MethodResult
 from . import (
     cobalt,
     cobalt_community,
@@ -28,6 +28,7 @@ from . import (
     ytdlp_jsless,
     ytdlp_single_file,
 )
+from .base import MethodResult
 
 # Type alias for the method callable signature.
 MethodFn = Callable[[str, Any, dict[str, Any] | None], MethodResult]
@@ -48,19 +49,19 @@ def _wrap(mod) -> MethodFn:
 
 
 METHOD_REGISTRY: dict[str, MethodFn] = {
-    transcript_probe.NAME:       _wrap(transcript_probe),
-    ytdlp_default.NAME:          _wrap(ytdlp_default),
-    ytdlp_jsless.NAME:           _wrap(ytdlp_jsless),
-    ytdlp_ios.NAME:              _wrap(ytdlp_ios),
-    ytdlp_single_file.NAME:      _wrap(ytdlp_single_file),
-    ytdlp_audio_only.NAME:       _wrap(ytdlp_audio_only),
-    innertube_direct.NAME:       _wrap(innertube_direct),
-    cobalt.NAME:                 _wrap(cobalt),
-    cobalt_community.NAME:       _wrap(cobalt_community),
-    piped.NAME:                  _wrap(piped),
-    invidious.NAME:              _wrap(invidious),
-    socks5_farm.NAME:            _wrap(socks5_farm),
-    github_actions_farm.NAME:    _wrap(github_actions_farm),
+    transcript_probe.NAME: _wrap(transcript_probe),
+    ytdlp_default.NAME: _wrap(ytdlp_default),
+    ytdlp_jsless.NAME: _wrap(ytdlp_jsless),
+    ytdlp_ios.NAME: _wrap(ytdlp_ios),
+    ytdlp_single_file.NAME: _wrap(ytdlp_single_file),
+    ytdlp_audio_only.NAME: _wrap(ytdlp_audio_only),
+    innertube_direct.NAME: _wrap(innertube_direct),
+    cobalt.NAME: _wrap(cobalt),
+    cobalt_community.NAME: _wrap(cobalt_community),
+    piped.NAME: _wrap(piped),
+    invidious.NAME: _wrap(invidious),
+    socks5_farm.NAME: _wrap(socks5_farm),
+    github_actions_farm.NAME: _wrap(github_actions_farm),
 }
 
 

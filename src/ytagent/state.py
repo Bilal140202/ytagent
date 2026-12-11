@@ -9,6 +9,7 @@ Both never raise on IO errors. They log and return defaults instead.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
@@ -34,9 +35,7 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> bool:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Use same directory so os.replace is atomic (same filesystem).
-        fd, tmp_path = tempfile.mkstemp(
-            prefix=path.name + ".", suffix=".tmp", dir=str(path.parent)
-        )
+        fd, tmp_path = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, default=str, ensure_ascii=False)
@@ -47,10 +46,8 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> bool:
             return True
         except Exception as e:
             log.error("atomic_write_json failed", path=str(path), error=str(e))
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
             return False
     except Exception as e:
         log.error("atomic_write_json setup failed", path=str(path), error=str(e))
@@ -65,8 +62,9 @@ def atomic_read_json(path: Path, default: dict[str, Any]) -> dict[str, Any]:
         with path.open("r", encoding="utf-8") as f:
             return json.load(f)
     except (json.JSONDecodeError, OSError) as e:
-        log.warn("atomic_read_json: corrupt or unreadable, using default",
-                 path=str(path), error=str(e))
+        log.warn(
+            "atomic_read_json: corrupt or unreadable, using default", path=str(path), error=str(e)
+        )
         return default
 
 

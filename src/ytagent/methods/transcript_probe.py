@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
 from ..utils.net import make_session, safe_request
+from .base import MethodResult
 
 NAME = "transcript_probe"
 
@@ -55,7 +55,7 @@ def download(
     if resp.status_code == 429:
         return MethodResult(
             ok=False,
-            reason=f"transcript_probe: HTTP 429 (rate limited; IP is throttled)",
+            reason="transcript_probe: HTTP 429 (rate limited; IP is throttled)",
             duration_ms=elapsed,
         )
 
@@ -80,11 +80,11 @@ def download(
         '"status":"ERROR"',
         '"status":"UNPLAYABLE"',
         '"status":"LOGIN_REQUIRED"',
-        'Video unavailable',
-        'This video is private',
-        'This video has been removed',
-        'Sign in to confirm you',
-        'confirm you',
+        "Video unavailable",
+        "This video is private",
+        "This video has been removed",
+        "Sign in to confirm you",
+        "confirm you",
     ]
     for signal in unreachable_signals:
         if signal in body:
@@ -96,7 +96,7 @@ def download(
 
     # If we got here with a 200 and no error signals, the video is reachable.
     # Quick sanity check that the player is present.
-    if '"playerResponse"' in body or '"videoDetails"' in body or 'ytplayer' in body:
+    if '"playerResponse"' in body or '"videoDetails"' in body or "ytplayer" in body:
         log.debug("transcript_probe: reachable", video_id=video_id, duration_ms=elapsed)
         return MethodResult(
             ok=True,

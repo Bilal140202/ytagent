@@ -16,14 +16,14 @@ Key invariants:
 
 from __future__ import annotations
 
-import os
+import contextlib
 import shutil
-import signal
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from . import log
 from .agents.truth import Observation, TruthAgent
@@ -71,6 +71,9 @@ class DownloadResult:
     attempts: list[Attempt] = field(default_factory=list)
     total_duration_ms: int = 0
     trace_id: str = ""
+    # Set when the request never reached the method chain: an unparseable
+    # target, an unwritable output directory, an unknown --method name.
+    error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -81,10 +84,11 @@ class DownloadResult:
             "attempts": [a.to_dict() for a in self.attempts],
             "total_duration_ms": self.total_duration_ms,
             "trace_id": self.trace_id,
+            "error": self.error,
         }
 
 
-class _MethodTimeout(Exception):
+class _MethodTimeoutError(Exception):
     """Internal: raised when a method exceeds its timeout."""
 
 
@@ -147,11 +151,11 @@ class Orchestrator:
     ) -> DownloadResult:
         """Walk the fallback chain. Return DownloadResult. Never raises."""
         from .log import new_trace_id
+
         trace_id = new_trace_id()
         started = time.monotonic()
         opts = opts or default_opts()
         out_dir = Path(out_dir)
-        out_dir.mkdir(parents=True, exist_ok=True)
 
         # Resolve target to a video ID.
         try:
@@ -162,15 +166,62 @@ class Orchestrator:
                 ok=False,
                 video_id="",
                 trace_id=trace_id,
+                error=str(e),
                 total_duration_ms=int((time.monotonic() - started) * 1000),
             )
 
-        log.info("Orchestrator starting download",
-                 video_id=video_id, out_dir=str(out_dir), trace_id=trace_id)
+        # The output directory is caller-controlled; failing to create it is a
+        # setup error, not a download failure, so it comes back as `error`
+        # instead of a traceback.
+        try:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            message = f"cannot write to output directory {out_dir}: {e.strerror or e}"
+            log.error("Orchestrator: " + message, trace_id=trace_id)
+            return DownloadResult(
+                ok=False,
+                video_id=video_id,
+                trace_id=trace_id,
+                error=message,
+                total_duration_ms=int((time.monotonic() - started) * 1000),
+            )
 
-        # Get the ranked method list from Truth.
+        log.info(
+            "Orchestrator starting download",
+            video_id=video_id,
+            out_dir=str(out_dir),
+            trace_id=trace_id,
+        )
+
+        # Get the ranked method list from Truth, then narrow it if the caller
+        # forced specific methods.
         ranked = self.truth.ranked_methods()
+        only = opts.get("only_methods") or None
+        if only:
+            unknown = [m for m in only if m not in self.methods]
+            if unknown:
+                message = (
+                    f"unknown method(s): {', '.join(unknown)}. "
+                    f"Valid methods: {', '.join(sorted(self.methods))}"
+                )
+                log.error("Orchestrator: " + message, trace_id=trace_id)
+                return DownloadResult(
+                    ok=False,
+                    video_id=video_id,
+                    trace_id=trace_id,
+                    error=message,
+                    total_duration_ms=int((time.monotonic() - started) * 1000),
+                )
+            # Forced methods run in the order the caller asked for them.
+            ranked = list(only)
         log.info("Truth ranked methods", methods=ranked, trace_id=trace_id)
+
+        if not _bgutil_running():
+            log.info(
+                "BGutil POT provider is not running; run `ytagent setup` once if "
+                "direct downloads hit YouTube's bot check",
+                trace_id=trace_id,
+            )
 
         attempts: list[Attempt] = []
         tmp_root = out_dir / ".tmp" / video_id
@@ -181,8 +232,11 @@ class Orchestrator:
 
         for method_name in ranked:
             if method_name not in self.methods:
-                log.warn("method in truth.json but not registered; skipping",
-                         method=method_name, trace_id=trace_id)
+                log.warn(
+                    "method in truth.json but not registered; skipping",
+                    method=method_name,
+                    trace_id=trace_id,
+                )
                 continue
 
             method_fn = self.methods[method_name]
@@ -223,17 +277,21 @@ class Orchestrator:
             )
 
             if not result.ok:
-                log.warn("method failed", method=method_name, reason=result.reason, trace_id=trace_id)
+                log.warn(
+                    "method failed", method=method_name, reason=result.reason, trace_id=trace_id
+                )
                 # Record observation and continue.
-                self.truth.record_observation(Observation(
-                    ts=now_iso(),
-                    video_id=video_id,
-                    method=method_name,
-                    ok=False,
-                    reason=result.reason,
-                    bytes=result.bytes_downloaded,
-                    duration_ms=attempt_duration,
-                ))
+                self.truth.record_observation(
+                    Observation(
+                        ts=now_iso(),
+                        video_id=video_id,
+                        method=method_name,
+                        ok=False,
+                        reason=result.reason,
+                        bytes=result.bytes_downloaded,
+                        duration_ms=attempt_duration,
+                    )
+                )
                 attempts.append(attempt)
                 # Clean up the method's temp dir to avoid disk bloat.
                 _safe_rmtree(method_tmp_dir)
@@ -246,20 +304,26 @@ class Orchestrator:
                 log.info("preflight passed", method=method_name, trace_id=trace_id)
                 attempt.ok = True
                 attempt.reason = result.reason
-                self.truth.record_observation(Observation(
-                    ts=now_iso(),
-                    video_id=video_id,
-                    method=method_name,
-                    ok=True,
-                    reason=result.reason,
-                    bytes=0,
-                    duration_ms=attempt_duration,
-                ))
+                self.truth.record_observation(
+                    Observation(
+                        ts=now_iso(),
+                        video_id=video_id,
+                        method=method_name,
+                        ok=True,
+                        reason=result.reason,
+                        bytes=0,
+                        duration_ms=attempt_duration,
+                    )
+                )
                 attempts.append(attempt)
                 continue
 
-            log.info("method produced file; verifying",
-                     method=method_name, path=result.path, trace_id=trace_id)
+            log.info(
+                "method produced file; verifying",
+                method=method_name,
+                path=result.path,
+                trace_id=trace_id,
+            )
             verify_result = self.verifier.verify(Path(result.path))
 
             if verify_result.ok:
@@ -271,40 +335,52 @@ class Orchestrator:
                     if Path(result.path).resolve() != final.resolve():
                         shutil.move(str(result.path), str(final))
                 except Exception as e:
-                    log.error("failed to move file to final location",
-                              src=result.path, dst=str(final), error=str(e), trace_id=trace_id)
+                    log.error(
+                        "failed to move file to final location",
+                        src=result.path,
+                        dst=str(final),
+                        error=str(e),
+                        trace_id=trace_id,
+                    )
                     attempt.reason = f"move failed: {e}"
-                    self.truth.record_observation(Observation(
-                        ts=now_iso(),
-                        video_id=video_id,
-                        method=method_name,
-                        ok=False,
-                        reason=f"move failed: {e}",
-                        bytes=result.bytes_downloaded,
-                        duration_ms=attempt_duration,
-                    ))
+                    self.truth.record_observation(
+                        Observation(
+                            ts=now_iso(),
+                            video_id=video_id,
+                            method=method_name,
+                            ok=False,
+                            reason=f"move failed: {e}",
+                            bytes=result.bytes_downloaded,
+                            duration_ms=attempt_duration,
+                        )
+                    )
                     attempts.append(attempt)
                     _safe_rmtree(method_tmp_dir)
                     continue
 
-                log.success("download verified and moved to final location",
-                            method=method_name, final_path=str(final),
-                            duration_s=verify_result.duration_s,
-                            size_bytes=verify_result.size_bytes,
-                            container=verify_result.container,
-                            trace_id=trace_id)
+                log.success(
+                    "download verified and moved to final location",
+                    method=method_name,
+                    final_path=str(final),
+                    duration_s=verify_result.duration_s,
+                    size_bytes=verify_result.size_bytes,
+                    container=verify_result.container,
+                    trace_id=trace_id,
+                )
 
                 attempt.ok = True
                 attempt.reason = None
-                self.truth.record_observation(Observation(
-                    ts=now_iso(),
-                    video_id=video_id,
-                    method=method_name,
-                    ok=True,
-                    reason=None,
-                    bytes=result.bytes_downloaded,
-                    duration_ms=attempt_duration,
-                ))
+                self.truth.record_observation(
+                    Observation(
+                        ts=now_iso(),
+                        video_id=video_id,
+                        method=method_name,
+                        ok=True,
+                        reason=None,
+                        bytes=result.bytes_downloaded,
+                        duration_ms=attempt_duration,
+                    )
+                )
                 attempts.append(attempt)
                 final_path = str(final)
                 method_used = method_name
@@ -313,35 +389,37 @@ class Orchestrator:
                 break
             else:
                 # Verifier rejected.
-                log.warn("verifier rejected method output",
-                         method=method_name, reason=verify_result.reason, trace_id=trace_id)
-                attempt.verify_reason = verify_result.reason
-                self.truth.record_observation(Observation(
-                    ts=now_iso(),
-                    video_id=video_id,
+                log.warn(
+                    "verifier rejected method output",
                     method=method_name,
-                    ok=False,
-                    reason=f"verify failed: {verify_result.reason}",
-                    bytes=result.bytes_downloaded,
-                    duration_ms=attempt_duration,
-                ))
+                    reason=verify_result.reason,
+                    trace_id=trace_id,
+                )
+                attempt.verify_reason = verify_result.reason
+                self.truth.record_observation(
+                    Observation(
+                        ts=now_iso(),
+                        video_id=video_id,
+                        method=method_name,
+                        ok=False,
+                        reason=f"verify failed: {verify_result.reason}",
+                        bytes=result.bytes_downloaded,
+                        duration_ms=attempt_duration,
+                    )
+                )
                 attempts.append(attempt)
                 # Delete the bad file.
-                try:
+                with contextlib.suppress(OSError):
                     Path(result.path).unlink(missing_ok=True)
-                except Exception:
-                    pass
                 _safe_rmtree(method_tmp_dir)
                 continue
 
         # Clean up the .tmp/<video_id> directory if empty.
-        try:
+        with contextlib.suppress(OSError):
             if tmp_root.exists() and not any(tmp_root.iterdir()):
                 tmp_root.rmdir()
                 # Also try to remove .tmp if now empty.
                 tmp_root.parent.rmdir()
-        except Exception:
-            pass
 
         total_duration = int((time.monotonic() - started) * 1000)
         result = DownloadResult(
@@ -355,19 +433,33 @@ class Orchestrator:
         )
 
         if result.ok:
-            log.success("Orchestrator completed",
-                        video_id=video_id,
-                        method_used=method_used,
-                        total_duration_ms=total_duration,
-                        trace_id=trace_id)
+            log.success(
+                "Orchestrator completed",
+                video_id=video_id,
+                method_used=method_used,
+                total_duration_ms=total_duration,
+                trace_id=trace_id,
+            )
         else:
-            log.error("Orchestrator exhausted all methods",
-                      video_id=video_id,
-                      attempts_tried=len(attempts),
-                      total_duration_ms=total_duration,
-                      trace_id=trace_id)
+            log.error(
+                "Orchestrator exhausted all methods",
+                video_id=video_id,
+                attempts_tried=len(attempts),
+                total_duration_ms=total_duration,
+                trace_id=trace_id,
+            )
 
         return result
+
+
+def _bgutil_running() -> bool:
+    """Is the optional BGutil POT provider answering? Never raises."""
+    try:
+        from .methods._ytdlp_base import bgutil_http_server_running
+
+        return bgutil_http_server_running()
+    except Exception:
+        return False
 
 
 def _safe_rmtree(path: Path) -> None:

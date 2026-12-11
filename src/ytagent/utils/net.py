@@ -7,13 +7,22 @@ we want consistent: UA, retries, timeouts, cert handling.
 
 from __future__ import annotations
 
+import warnings
+
 import requests
 from requests.adapters import HTTPAdapter
 
 try:
+    from urllib3.exceptions import InsecureRequestWarning
     from urllib3.util.retry import Retry
 except ImportError:  # pragma: no cover
+    from requests.packages.urllib3.exceptions import InsecureRequestWarning  # type: ignore
     from requests.packages.urllib3.util.retry import Retry  # type: ignore
+
+# yt-dlp runs with --no-check-certificates for the same reason we set
+# verify=False (some cloud egress proxies break cert chains). The warning
+# would otherwise print once per request and bury the real error message.
+warnings.filterwarnings("ignore", category=InsecureRequestWarning)
 
 # A boring, modern browser UA. YouTube is more permissive with browser UAs
 # than with python-requests/x.y.

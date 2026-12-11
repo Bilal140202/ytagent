@@ -28,18 +28,18 @@ MIN_SIZE_BYTES = 1_000_000
 # Magic byte signatures. Each entry: (offset, byte_pattern, container_name).
 # Order matters only for ambiguous prefixes; we check most-specific first.
 _MAGIC_SIGNATURES = [
-    (0, b"\x00\x00\x00", "mp4_ftyp_prefix"),   # validated by 'ftyp' at offset 4
-    (0, b"\x1A\x45\xDF\xA3", "matroska"),       # also webm
-    (0, b"\xFF\xFB", "mp3"),
-    (0, b"\xFF\xF3", "mp3"),
-    (0, b"\xFF\xF2", "mp3"),
+    (0, b"\x00\x00\x00", "mp4_ftyp_prefix"),  # validated by 'ftyp' at offset 4
+    (0, b"\x1a\x45\xdf\xa3", "matroska"),  # also webm
+    (0, b"\xff\xfb", "mp3"),
+    (0, b"\xff\xf3", "mp3"),
+    (0, b"\xff\xf2", "mp3"),
     (0, b"ID3", "mp3"),
-    (0, b"\x00\x00\x01\xBA", "mpeg_ps"),
-    (0, b"\x00\x00\x01\xB3", "mpeg_video"),
+    (0, b"\x00\x00\x01\xba", "mpeg_ps"),
+    (0, b"\x00\x00\x01\xb3", "mpeg_video"),
     (0, b"OggS", "ogg"),
-    (0, b"\x4F\x67\x67\x53", "ogg"),             # alternate OggS
+    (0, b"\x4f\x67\x67\x53", "ogg"),  # alternate OggS
     (0, b"FLV", "flv"),
-    (0, b"RIFF", "avi_or_wav"),                  # needs further check
+    (0, b"RIFF", "avi_or_wav"),  # needs further check
 ]
 
 # HTML error pages — fail immediately if these appear at the start.
@@ -125,8 +125,11 @@ class Verifier:
             # magic bytes alone if the file is large enough — but only for
             # non-MP4 containers (we can't check moov without ffprobe for MP4).
             if container in {"matroska", "webm", "mp3", "ogg", "flv"}:
-                log.warn("ffprobe unavailable; accepting on magic bytes alone",
-                         container=container, path=str(path))
+                log.warn(
+                    "ffprobe unavailable; accepting on magic bytes alone",
+                    container=container,
+                    path=str(path),
+                )
                 return VerifyResult(
                     ok=True,
                     reason="accepted on magic bytes (ffprobe unavailable)",
@@ -278,23 +281,23 @@ def _identify_magic(head: bytes) -> str | None:
         return "mp4"
 
     # Matroska/WebM
-    if head[0:4] == b"\x1A\x45\xDF\xA3":
+    if head[0:4] == b"\x1a\x45\xdf\xa3":
         # Distinguish webm from mkv by sniffing for the DocType.
         # For simplicity, return "matroska" and let ffprobe distinguish.
         return "matroska"
 
     # MP3 (various headers)
-    if head[0:2] in (b"\xFF\xFB", b"\xFF\xF3", b"\xFF\xF2") or head[0:3] == b"ID3":
+    if head[0:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2") or head[0:3] == b"ID3":
         return "mp3"
 
     # MPEG-PS / MPEG-1
-    if head[0:4] == b"\x00\x00\x01\xBA":
+    if head[0:4] == b"\x00\x00\x01\xba":
         return "mpeg_ps"
-    if head[0:4] == b"\x00\x00\x01\xB3":
+    if head[0:4] == b"\x00\x00\x01\xb3":
         return "mpeg_video"
 
     # Ogg
-    if head[0:4] in (b"OggS", b"\x4F\x67\x67\x53"):
+    if head[0:4] in (b"OggS", b"\x4f\x67\x67\x53"):
         return "ogg"
 
     # FLV
@@ -341,7 +344,10 @@ def _check_moov_atom(path: Path, size: int) -> tuple[bool, str | None]:
                 if box_size < 8 or offset + box_size > size + 1024:
                     # Box size is bogus or file is truncated.
                     if box_type == b"moov":
-                        return False, f"moov box truncated (size={box_size}, offset={offset}, file={size})"
+                        return (
+                            False,
+                            f"moov box truncated (size={box_size}, offset={offset}, file={size})",
+                        )
                     break
 
                 if box_type == b"moov":

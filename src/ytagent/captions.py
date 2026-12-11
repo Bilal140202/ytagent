@@ -63,6 +63,7 @@ class Cue:
 # Fetching (network)
 # --------------------------------------------------------------------------
 
+
 def fetch_caption_json3(track: CaptionTrack, *, timeout: int = 30) -> dict[str, Any]:
     """Fetch a caption track as json3. Raises on HTTP/network errors."""
     if not track.base_url:
@@ -89,6 +90,7 @@ def gtx_translate(text: str, source_lang: str, target_lang: str, *, timeout: int
 # --------------------------------------------------------------------------
 # Parsing + segmentation (pure)
 # --------------------------------------------------------------------------
+
 
 def parse_json3_lines(data: dict[str, Any]) -> list[CaptionLine]:
     """Convert YouTube json3 caption data to timed lines.
@@ -219,6 +221,7 @@ def translate_cues(
 # SRT rendering (pure)
 # --------------------------------------------------------------------------
 
+
 def _ts(ms: int) -> str:
     ms = max(0, int(ms))
     h, ms = divmod(ms, 3_600_000)
@@ -275,6 +278,7 @@ def cues_to_srt(cues: list[Cue]) -> str:
 # --------------------------------------------------------------------------
 # End-to-end helper
 # --------------------------------------------------------------------------
+
 
 @dataclass
 class SubtitleResult:

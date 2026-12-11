@@ -48,7 +48,9 @@ def test_parse_tolerates_garbage():
     assert not info.ok
 
 
-def test_fetch_player_rotates_clients(monkeypatch, player_response_ok, player_response_login_required):
+def test_fetch_player_rotates_clients(
+    monkeypatch, player_response_ok, player_response_login_required
+):
     """First client bot-walled, second OK -> returns OK and names the client."""
     responses = [_FakeResp(player_response_login_required), _FakeResp(player_response_ok)]
     calls = []

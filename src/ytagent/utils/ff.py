@@ -40,10 +40,12 @@ def probe(path: Path, *, timeout: int = 10) -> dict | None:
 
     cmd = [
         ffprobe,
-        "-v", "error",
+        "-v",
+        "error",
         "-show_format",
         "-show_streams",
-        "-print_format", "json",
+        "-print_format",
+        "json",
         str(path),
     ]
     try:
@@ -62,8 +64,12 @@ def probe(path: Path, *, timeout: int = 10) -> dict | None:
         return None
 
     if proc.returncode != 0:
-        log.warn("ffprobe non-zero exit",
-                 path=str(path), returncode=proc.returncode, stderr=proc.stderr[:500])
+        log.warn(
+            "ffprobe non-zero exit",
+            path=str(path),
+            returncode=proc.returncode,
+            stderr=proc.stderr[:500],
+        )
         return None
 
     try:
@@ -93,17 +99,20 @@ def mux_video_audio(
     cmd = [
         ffmpeg,
         "-y",
-        "-i", str(video_path),
-        "-i", str(audio_path),
-        "-c:v", "copy",
-        "-c:a", "copy",
-        "-movflags", "+faststart",
+        "-i",
+        str(video_path),
+        "-i",
+        str(audio_path),
+        "-c:v",
+        "copy",
+        "-c:a",
+        "copy",
+        "-movflags",
+        "+faststart",
         str(out_path),
     ]
     try:
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, timeout=timeout, check=False
-        )
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
     except subprocess.TimeoutExpired:
         log.warn("ffmpeg mux timed out", timeout=timeout)
         return False
@@ -112,8 +121,7 @@ def mux_video_audio(
         return False
 
     if proc.returncode != 0:
-        log.warn("ffmpeg mux non-zero exit",
-                 returncode=proc.returncode, stderr=proc.stderr[:500])
+        log.warn("ffmpeg mux non-zero exit", returncode=proc.returncode, stderr=proc.stderr[:500])
         return False
 
     return out_path.exists() and out_path.stat().st_size > 0

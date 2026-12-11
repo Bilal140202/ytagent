@@ -7,12 +7,13 @@ See agents.md Agent 4 for the full spec. Two modes:
 
 from __future__ import annotations
 
+import contextlib
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .. import log
+from .. import log, paths
 from ..orchestrator import Orchestrator
 from ..state import now_iso
 from .verifier import Verifier
@@ -21,14 +22,14 @@ from .verifier import Verifier
 # These are widely-embedded, very stable, public videos suitable for testing.
 # Replace with any public video IDs you prefer — these are just defaults.
 CORPUS = [
-    "BaW_jenozKc",   # public test video
-    "aqz-KE-bpKQ",   # public animated short
-    "M7lc1UVf-VE",   # public tech talk
+    "BaW_jenozKc",  # public test video
+    "aqz-KE-bpKQ",  # public animated short
+    "M7lc1UVf-VE",  # public tech talk
 ]
 
 CORPUS_FULL = CORPUS + [
-    "_OBlgSz8sSM",   # public viral video
-    "9bZkp7q19f0",   # public music video
+    "_OBlgSz8sSM",  # public viral video
+    "9bZkp7q19f0",  # public music video
 ]
 
 
@@ -67,15 +68,15 @@ class TestReport:
     def to_markdown(self) -> str:
         """Render the report as a markdown table."""
         lines = [
-            f"# ytagent self-test report",
-            f"",
+            "# ytagent self-test report",
+            "",
             f"- **Mode:** {self.mode}",
             f"- **Started:** {self.started_at}",
             f"- **Finished:** {self.finished_at}",
             f"- **Exit code:** {self.exit_code}",
-            f"",
-            f"| # | Video ID | OK | Method | Duration (s) | Size (bytes) | Reason |",
-            f"|---|---|---|---|---|---|---|",
+            "",
+            "| # | Video ID | OK | Method | Duration (s) | Size (bytes) | Reason |",
+            "|---|---|---|---|---|---|---|",
         ]
         for i, r in enumerate(self.results, 1):
             ok_str = "yes" if r.ok else "no"
@@ -105,14 +106,16 @@ class Tester:
         """Run the smoke test. Returns a TestReport."""
         started_at = now_iso()
         started = time.monotonic()
-        out_dir = Path(out_dir) if out_dir else Path("/home/z/my-project/ytdl-agent/state/self-test")
+        out_dir = Path(out_dir) if out_dir else paths.default_state_dir() / "self-test"
         out_dir.mkdir(parents=True, exist_ok=True)
 
         corpus = CORPUS if mode == "quick" else CORPUS_FULL
         results: list[TestResult] = []
 
         for i, video_id in enumerate(corpus):
-            log.info("self-test: running video", video_id=video_id, mode=mode, i=i + 1, total=len(corpus))
+            log.info(
+                "self-test: running video", video_id=video_id, mode=mode, i=i + 1, total=len(corpus)
+            )
             video_out = out_dir / video_id
             video_out.mkdir(parents=True, exist_ok=True)
 
@@ -121,7 +124,9 @@ class Tester:
                 video_id=video_id,
                 ok=dl_result.ok,
                 method_used=dl_result.method_used,
-                reason=dl_result.attempts[-1].reason if dl_result.attempts and not dl_result.ok else None,
+                reason=dl_result.attempts[-1].reason
+                if dl_result.attempts and not dl_result.ok
+                else None,
             )
             if dl_result.ok and dl_result.final_path:
                 # Verify the final file.
@@ -133,16 +138,11 @@ class Tester:
                     tr.reason = f"verify failed: {vr.reason}"
 
                 if not keep_files:
-                    # Clean up the downloaded file.
-                    try:
+                    # Clean up the downloaded file and its temp dir.
+                    with contextlib.suppress(OSError):
                         Path(dl_result.final_path).unlink(missing_ok=True)
-                    except Exception:
-                        pass
-                    # Clean up the .tmp dir.
-                    try:
+                    with contextlib.suppress(OSError):
                         (video_out / ".tmp").rmdir()
-                    except Exception:
-                        pass
 
             results.append(tr)
 
@@ -171,7 +171,6 @@ class Tester:
             log.error("failed to write self-test report", path=str(md_path), error=str(e))
 
         elapsed = int((time.monotonic() - started) * 1000)
-        log.info("self-test complete",
-                 mode=mode, exit_code=exit_code, total_duration_ms=elapsed)
+        log.info("self-test complete", mode=mode, exit_code=exit_code, total_duration_ms=elapsed)
 
         return report
