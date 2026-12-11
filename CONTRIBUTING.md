@@ -13,31 +13,33 @@ First, read these files in order:
 ```bash
 git clone https://github.com/Bilal140202/ytagent.git
 cd ytagent
+python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 
-# Set up the BGutil POT provider (required for downloads from datacenter IPs)
-git clone https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /home/z/bgutil-ytdlp-pot-provider
-cd /home/z/bgutil-ytdlp-pot-provider/server
-npm install --production && npm install typescript && ./node_modules/.bin/tsc
-cd -
+# Check the machine (Python, yt-dlp, ffmpeg, writable directories, YouTube reachability)
+ytagent doctor
 
-# Generate test fixtures
+# Optional: the BGutil POT provider, needed only when YouTube bot-checks your IP.
+# It installs into ~/.local/share/ytagent/bgutil (override with YTAGENT_BGUTIL_HOME).
+ytagent setup
+
+# Generate test fixtures (needs ffmpeg)
 python scripts/make_fixtures.py
 
-# Run tests
+# Run the offline test suite
 pytest tests/ -x
 
-# Run self-test
+# Run the end-to-end self-test against public videos (hits the network)
 ytagent self-test --mode quick
 ```
 
 ## Before opening a PR
 
-1. `ruff check .` is clean.
-2. `ruff format --check .` is clean.
+1. `ruff check src/` is clean.
+2. `ruff format --check src/` is clean.
 3. `pytest tests/ -x` passes.
 4. `ytagent self-test --mode quick` exits 0.
-5. You've updated `plan.md` checkboxes.
+5. `ytagent doctor` passes on a clean machine (or you documented why a check is optional).
 6. You've documented any new dependency in `techstack.md`.
 7. You've updated `agents.md` if you changed an agent's interface.
 8. You've updated `skills.md` if you added a new skill.
@@ -48,7 +50,7 @@ ytagent self-test --mode quick
 2. Thou shalt not call an LLM at runtime.
 3. Thou shalt not skip the Verifier.
 4. Thou shalt not stop at the first failure.
-5. Thou shalt not write outside `/home/z/my-project/`.
+5. Thou shalt not hard-code a path that only exists on one machine. Defaults come from `src/ytagent/paths.py` and are overridable by environment variable.
 6. Thou shalt not `print()`. Use the logger.
 7. Thou shalt not hard-code video IDs in production code.
 8. Thou shalt not trust a method's self-report.

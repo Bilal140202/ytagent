@@ -1,3 +1,118 @@
+# Release Notes — ytagent v0.5.0
+
+**Release date:** 2026-12-11
+**PyPI package:** `ytagent-cli` (this release is not published to PyPI yet; install from source)
+
+## The theme: it runs on someone else's machine
+
+v0.4.0 worked on the machine it was written on. v0.5.0 works on a clean
+clone, and when it does not, it says which single thing to fix.
+
+### 1. Default paths that exist anywhere
+
+`cli.py` shipped with `DEFAULT_STATE_DIR = /home/z/my-project/ytdl-agent/state`
+and `DEFAULT_OUT_DIR = /home/z/my-project/ytdl-agent/downloads`, and
+`bootstrap.py` and `_ytdlp_base.py` pointed at `/home/z/bgutil-...` too. On
+any other machine the first `ytagent download` died with
+`PermissionError: [Errno 13] Permission denied: '/home/z'`, and `ytagent
+truth show` silently failed to persist anything.
+
+Every default now lives in `src/ytagent/paths.py`:
+
+| What | Default | Override |
+|---|---|---|
+| downloads | `./downloads` | `--out-dir`, `YTAGENT_OUT_DIR` |
+| state | `~/.local/state/ytagent` (honours `XDG_STATE_HOME`) | `--state-dir`, `YTAGENT_STATE_DIR` |
+| BGutil checkout | `~/.local/share/ytagent/bgutil` (honours `XDG_DATA_HOME`) | `YTAGENT_BGUTIL_HOME` |
+
+The yt-dlp plugin directory is now discovered from the running interpreter
+instead of a hard-coded `.venv/lib/python3.12/site-packages` path.
+
+### 2. `ytagent doctor`
+
+One command answers "can this machine run ytagent?": Python version, a real
+`import yt_dlp` (with a specific message when yt-dlp refuses the interpreter),
+ffmpeg/ffprobe, writable state and output directories, node/npm/git, BGutil
+status, and whether YouTube's player API answers this IP at all. Optional
+checks show `warn`, required ones show `FAIL` with the fix underneath. Exits
+1 when a required check fails. `--json` for agents, `--no-network` for CI.
+
+### 3. Errors instead of tracebacks, and exit codes you can branch on
+
+- Unparseable target: one-line message, exit `2` (was a silent `FAIL` with an
+  empty attempts list).
+- Unwritable output directory: `cannot write to output directory …`, exit `2`
+  (was a `PermissionError` traceback).
+- Unknown `--method`: the message lists every valid method name, exit `2`.
+- Anything unexpected inside a method is still contained by the chain, and a
+  crash in the CLI itself prints one line plus "this is a bug, run
+  `ytagent doctor`" instead of a stack trace.
+- `DownloadResult` gained an `error` field, so `--json` reports why a request
+  never ran instead of returning `ok: false` with nothing else.
+
+### 4. `--method` and `--github-token`
+
+`--method NAME` (repeatable) runs only the methods you name, in your order,
+which is the fastest way to see one tier's real error. The GitHub Actions
+tier's token can now be passed on the command line as well as through
+`YTAGENT_GITHUB_TOKEN`. Both were documented before they existed.
+
+### 5. Logs a human can read
+
+stderr is text when it is a terminal and JSONL when it is piped, so a person
+sees `WARN  method failed  method=ytdlp_default …` and an agent still gets
+parseable lines. `YTAGENT_LOG=text|json` forces either. `urllib3`'s
+`InsecureRequestWarning` (we set `verify=False` deliberately, as yt-dlp does
+with `--no-check-certificates`) no longer prints once per request.
+
+Debug lines now require `YTAGENT_DEBUG=1` instead of always landing on stderr.
+
+### 6. Failed downloads end with advice, not a wall of text
+
+Every failed download prints two or three `->` hints chosen from the actual
+attempt log: the Python-too-old case, the bot-wall case, a missing ffprobe,
+and always the `--method` tip.
+
+### 7. Docs that match the code
+
+- README rewritten in place: what problem it solves, the shortest path from
+  clone to a verified file, the JSON contract and exit codes, what it does
+  not do, configuration, and troubleshooting. The false claim that the first
+  download auto-bootstraps BGutil is gone; the auto-bootstrap never existed.
+- New `docs/configuration.md`: every flag, every environment variable.
+- `agent-instructions` no longer tells agents to `pip install ytagent` (wrong
+  package name), and its 10 steps now match the real commands, including
+  `doctor` and the exit codes.
+- CONTRIBUTING/CLAUDE.md/techstack.md no longer send people to `/home/z/...`,
+  and techstack no longer lists `python-magic` (removed: never imported).
+
+### 8. Repository hygiene
+
+- `ruff check` and `ruff format --check` are clean across `src/` and `tests/`
+  (44 pre-existing findings fixed, including a dead `succ = …` placeholder in
+  the Truth Agent).
+- New `.github/workflows/tests.yml`: lint plus the offline suite on Python
+  3.11 and 3.12, then `ytagent doctor --no-network`.
+- 50 tests, up from 26. New coverage: default paths and env overrides, a guard
+  that no source file contains a hard-coded `/home/z`, doctor rows and exit
+  codes, every `download` failure mode, and the accuracy of the agent guide.
+
+## Not verified in this release
+
+- Windows. The code is POSIX-oriented (process groups, `SIGTERM`, `os.replace`).
+- A live end-to-end download: it needs Python 3.11+ and an IP YouTube will
+  talk to. `ytagent doctor` reports both, which is the point of adding it.
+- Publishing to PyPI. `pip install ytagent-cli` still installs 0.3.0.
+
+## Compatibility
+
+CLI surface is additive: every v0.4.0 command, flag and JSON field is still
+there, with two deliberate changes. `download` now exits `2` for bad input
+instead of `1`. `--json` output gained an `error` field. Both are documented
+in the README and `docs/configuration.md`.
+
+---
+
 # Release Notes — ytagent v0.4.0
 
 **Release date:** 2026-11-04
