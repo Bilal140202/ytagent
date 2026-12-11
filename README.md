@@ -1,5 +1,10 @@
 # ytagent
 
+[![tests](https://github.com/Bilal140202/ytagent/actions/workflows/tests.yml/badge.svg)](https://github.com/Bilal140202/ytagent/actions/workflows/tests.yml)
+[![PyPI](https://img.shields.io/pypi/v/ytagent-cli.svg)](https://pypi.org/project/ytagent-cli/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 **Give it a YouTube URL. Get back a path to a verified video file, or a precise reason why it failed.**
 
 Most downloaders assume you have a browser, cookies, or a residential IP. An agent in a container has none of those. YouTube answers with "Sign in to confirm you're not a bot" (`LOGIN_REQUIRED`) and the download never starts. ytagent exists for that case: it walks a chain of download methods, verifies every file it produces, and when everything fails it reports the real error from each method instead of a stack trace.
@@ -15,6 +20,12 @@ Most downloaders assume you have a browser, cookies, or a residential IP. An age
 ## Install and run
 
 Requires **Python 3.11+** and **ffmpeg/ffprobe** on `PATH`. Node.js, npm and git are optional (only for the BGutil POT provider).
+
+```bash
+pip install ytagent-cli
+```
+
+That gives you the `ytagent` command. Installing from source instead:
 
 ```bash
 git clone https://github.com/Bilal140202/ytagent.git
@@ -78,7 +89,17 @@ ytagent setup        # clones, builds and starts the BGutil POT provider (~15-60
 
 ### Install from PyPI
 
-The PyPI package `ytagent-cli` is at **0.3.0** and predates the fixes in this repository: it has no `subtitles` command and its default paths only exist on the author's machine. Install from source as above until 0.5.0 is published.
+```bash
+pip install ytagent-cli
+```
+
+`ytagent-cli` is the package name; the command it installs is `ytagent`. Requires Python 3.11+ and `ffmpeg`/`ffprobe` on `PATH`.
+
+To check an install without touching the network:
+
+```bash
+ytagent doctor --no-network
+```
 
 ---
 
@@ -265,4 +286,4 @@ MIT. See [`LICENSE`](LICENSE).
 
 - **GitHub:** https://github.com/Bilal140202/ytagent
 - **Issues:** https://github.com/Bilal140202/ytagent/issues
-- **PyPI (0.3.0, older than this repo):** https://pypi.org/project/ytagent-cli/
+- **PyPI:** https://pypi.org/project/ytagent-cli/

@@ -1,7 +1,7 @@
 # Release Notes — ytagent v0.5.0
 
 **Release date:** 2026-12-11
-**PyPI package:** `ytagent-cli` (this release is not published to PyPI yet; install from source)
+**PyPI package:** `ytagent-cli` 0.5.0 — https://pypi.org/project/ytagent-cli/0.5.0/
 
 ## The theme: it runs on someone else's machine
 
