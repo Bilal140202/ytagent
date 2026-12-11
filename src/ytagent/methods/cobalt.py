@@ -16,9 +16,9 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
-from ..utils.net import make_session, safe_request
 from ..utils.ff import mux_video_audio
+from ..utils.net import make_session, safe_request
+from .base import MethodResult
 
 NAME = "cobalt"
 
@@ -186,7 +186,9 @@ def _stream_url(session, url: str, out_path: Path) -> int:
         return 0
 
 
-def _mux_tunnels(session, tunnels: list, out_dir: Path, video_id: str, started: float) -> MethodResult:
+def _mux_tunnels(
+    session, tunnels: list, out_dir: Path, video_id: str, started: float
+) -> MethodResult:
     """Download video + audio tunnels separately, then mux with ffmpeg."""
     video_url = None
     audio_url = None

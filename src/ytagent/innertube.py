@@ -135,9 +135,7 @@ def parse_player_response(data: dict[str, Any], video_id: str = "") -> PlayerInf
 
     tracks: list[CaptionTrack] = []
     renderer = (
-        data.get("captions", {})
-        .get("playerCaptionsTracklistRenderer", {})
-        .get("captionTracks", [])
+        data.get("captions", {}).get("playerCaptionsTracklistRenderer", {}).get("captionTracks", [])
     ) or []
     for t in renderer:
         name = t.get("name", {})

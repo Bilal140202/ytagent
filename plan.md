@@ -10,7 +10,7 @@
 ## Phase 0 — Research & Documentation ✅
 
 - [x] Spawn 3 parallel research agents (yt-dlp internals, multi-agent patterns, Innertube API)
-- [x] Aggregate findings into `/home/z/my-project/worklog.md`
+- [x] Aggregate findings into the project worklog
 - [x] Author `CLAUDE.md` (master orientation)
 - [x] Author `agents.md` (perfection-based role prompts)
 - [x] Author `techstack.md` (every dep + why + cost + upgrade policy)

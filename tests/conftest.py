@@ -30,7 +30,9 @@ def player_response_ok() -> dict:
         },
         "streamingData": {
             "expiresInSeconds": "21540",
-            "formats": [{"itag": 18, "mimeType": 'video/mp4; codecs="avc1.42001E"', "url": "https://x/y"}],
+            "formats": [
+                {"itag": 18, "mimeType": 'video/mp4; codecs="avc1.42001E"', "url": "https://x/y"}
+            ],
             "adaptiveFormats": [
                 {"itag": 136, "mimeType": 'video/mp4; codecs="avc1.64001F"', "url": "https://x/v"},
                 {"itag": 140, "mimeType": 'audio/mp4; codecs="mp4a.40.2"', "url": "https://x/a"},

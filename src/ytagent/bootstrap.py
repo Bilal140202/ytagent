@@ -25,12 +25,10 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import log
+from . import log, paths
 
-# Where to put the BGutil server source. Override with YTAGENT_BGUTIL_HOME env.
-DEFAULT_BGUTIL_HOME = Path(os.environ.get(
-    "YTAGENT_BGUTIL_HOME", "/home/z/bgutil-ytdlp-pot-provider"
-))
+# Where to put the BGutil server source. Override with YTAGENT_BGUTIL_HOME.
+DEFAULT_BGUTIL_HOME = paths.bgutil_home()
 BGUTIL_REPO = "https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git"
 BGUTIL_PORT = 4416
 BGUTIL_PING_URL = f"http://127.0.0.1:{BGUTIL_PORT}/ping"
@@ -43,8 +41,12 @@ def _run(cmd: list[str], cwd: Path | None = None, timeout: int = 300) -> tuple[i
     """Run a command, return (returncode, stdout, stderr). Never raises."""
     try:
         proc = subprocess.run(
-            cmd, cwd=str(cwd) if cwd else None,
-            capture_output=True, text=True, timeout=timeout, check=False,
+            cmd,
+            cwd=str(cwd) if cwd else None,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
         )
         return proc.returncode, proc.stdout, proc.stderr
     except subprocess.TimeoutExpired:
@@ -59,6 +61,7 @@ def _http_server_running() -> bool:
     """Quick ping check if the BGutil HTTP server is up."""
     try:
         import requests
+
         r = requests.get(BGUTIL_PING_URL, timeout=2)
         return r.status_code == 200
     except Exception:
@@ -171,7 +174,8 @@ def _step_start_server() -> bool:
         with open(log_path, "w") as logf:
             proc = subprocess.Popen(
                 ["node", str(main_js), "--port", str(BGUTIL_PORT)],
-                stdout=logf, stderr=logf,
+                stdout=logf,
+                stderr=logf,
                 stdin=subprocess.DEVNULL,
                 start_new_session=True,
             )
@@ -182,8 +186,7 @@ def _step_start_server() -> bool:
 
     for _ in range(20):
         if _http_server_running():
-            log.success("BGutil HTTP server started",
-                        port=BGUTIL_PORT, pid=proc.pid, log=log_path)
+            log.success("BGutil HTTP server started", port=BGUTIL_PORT, pid=proc.pid, log=log_path)
             return True
         time.sleep(0.5)
 

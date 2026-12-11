@@ -38,16 +38,16 @@ DEFAULT_METHODS = [
     "ytdlp_audio_only",
     "innertube_direct",
     "cobalt",
-    "cobalt_community",       # NEW: public Cobalt relays (proven to bypass datacenter block)
+    "cobalt_community",  # NEW: public Cobalt relays (proven to bypass datacenter block)
     "piped",
-    "invidious",              # UPDATED: now uses local=true proxy bypass
-    "socks5_farm",            # NEW: free SOCKS5 proxy farm
-    "github_actions_farm",    # NEW: remote download via GitHub Actions
+    "invidious",  # UPDATED: now uses local=true proxy bypass
+    "socks5_farm",  # NEW: free SOCKS5 proxy farm
+    "github_actions_farm",  # NEW: remote download via GitHub Actions
 ]
 
-DEMOTION_THRESHOLD = 3      # consecutive failures before demotion
-MAX_RANK = 12                # bottom of the chain (was 9, now 12 for 13 methods)
-MIN_RANK = 0                # top
+DEMOTION_THRESHOLD = 3  # consecutive failures before demotion
+MAX_RANK = 12  # bottom of the chain (was 9, now 12 for 13 methods)
+MIN_RANK = 0  # top
 
 
 @dataclass
@@ -85,13 +85,15 @@ class TruthAgent:
         changed = False
         for i, name in enumerate(DEFAULT_METHODS):
             if name not in known:
-                self._truth.setdefault("methods", []).append({
-                    "name": name,
-                    "rank": i,
-                    "consecutive_failures": 0,
-                    "success_ratio": 0.0,
-                    "attempts": 0,
-                })
+                self._truth.setdefault("methods", []).append(
+                    {
+                        "name": name,
+                        "rank": i,
+                        "consecutive_failures": 0,
+                        "success_ratio": 0.0,
+                        "attempts": 0,
+                    }
+                )
                 changed = True
         if changed or not self._truth.get("updated_at"):
             self._truth["updated_at"] = now_iso()
@@ -151,10 +153,7 @@ class TruthAgent:
                 m["consecutive_failures"] = 0
                 # Promote if not already at top.
                 if m["rank"] > MIN_RANK:
-                    # Only promote if there's been sustained success
-                    # (at least 1 success and ratio > 0.5).
-                    succ = sum(1 for _ in range(m["attempts"]))  # placeholder
-                    # Recompute ratio.
+                    # Promote only on sustained success (ratio > 0.5).
                     ratio = m.get("success_ratio", 0.0)
                     new_ratio = (ratio * (m["attempts"] - 1) + 1.0) / m["attempts"]
                     m["success_ratio"] = new_ratio
@@ -169,10 +168,12 @@ class TruthAgent:
                 if m["consecutive_failures"] >= DEMOTION_THRESHOLD:
                     if m["rank"] < MAX_RANK:
                         m["rank"] = min(MAX_RANK, m["rank"] + 1)
-                        log.warn("Truth demoted method",
-                                 method=m["name"],
-                                 new_rank=m["rank"],
-                                 consecutive_failures=m["consecutive_failures"])
+                        log.warn(
+                            "Truth demoted method",
+                            method=m["name"],
+                            new_rank=m["rank"],
+                            consecutive_failures=m["consecutive_failures"],
+                        )
                     m["consecutive_failures"] = 0  # reset after demotion
             break
 

@@ -16,7 +16,6 @@ minutes. But when nothing else works, it can save the day.
 from __future__ import annotations
 
 import socket
-import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -52,6 +51,7 @@ TEST_VIDEO_ID = "dQw4w9WgXcQ"  # placeholder — replace with any stable public 
 def _fetch_proxy_list() -> list[str]:
     """Fetch SOCKS5 proxy lists from multiple sources."""
     import requests
+
     proxies = set()
     for url in PROXY_LIST_URLS:
         try:
@@ -78,6 +78,7 @@ def _test_proxy(proxy: str, video_id: str) -> tuple[str, bool, str]:
     Returns (proxy, ok, reason).
     """
     import requests
+
     try:
         # First: quick TCP connect test (fast fail for dead proxies)
         host, port = proxy.rsplit(":", 1)
@@ -86,7 +87,7 @@ def _test_proxy(proxy: str, video_id: str) -> tuple[str, bool, str]:
         try:
             sock.connect((host, int(port)))
             sock.close()
-        except (socket.timeout, OSError):
+        except (TimeoutError, OSError):
             return (proxy, False, "tcp connect failed")
 
         proxies = {"http": f"socks5://{proxy}", "https": f"socks5://{proxy}"}
@@ -117,6 +118,7 @@ def _test_proxy(proxy: str, video_id: str) -> tuple[str, bool, str]:
         # Phase 2: POST to the innertube player API to confirm stream URLs
         # Extract visitor_data from the watch page
         import re
+
         vd_match = re.search(r'"visitorData":"([^"]+)"', body)
         visitor_data = vd_match.group(1) if vd_match else ""
 
@@ -177,8 +179,7 @@ def _find_working_proxy(video_id: str) -> str | None:
         log.warn("socks5_farm: no proxies fetched from lists")
         return None
 
-    log.info("socks5_farm: testing proxies",
-             count=len(proxies), parallel=PARALLEL_TESTS)
+    log.info("socks5_farm: testing proxies", count=len(proxies), parallel=PARALLEL_TESTS)
 
     # Test in parallel batches.
     tested = 0
@@ -191,24 +192,22 @@ def _find_working_proxy(video_id: str) -> str | None:
             proxy, ok, reason = future.result()
             tested += 1
             if ok:
-                log.success("socks5_farm: found working proxy!",
-                            proxy=proxy, tested=tested)
+                log.success("socks5_farm: found working proxy!", proxy=proxy, tested=tested)
                 # Cancel remaining futures
                 for f in futures:
                     f.cancel()
                 return proxy
             if tested % 20 == 0:
-                log.debug("socks5_farm: progress",
-                          tested=tested, total=len(proxies))
+                log.debug("socks5_farm: progress", tested=tested, total=len(proxies))
 
-    log.warn("socks5_farm: no working proxy found",
-             tested=tested, total=len(proxies))
+    log.warn("socks5_farm: no working proxy found", tested=tested, total=len(proxies))
     return None
 
 
 def _download_via_proxy(video_id: str, proxy: str, out_dir: Path, opts: dict) -> MethodResult:
     """Download the video using yt-dlp through the SOCKS5 proxy."""
     import yt_dlp
+
     from ._ytdlp_base import build_opts
 
     outtmpl = str(out_dir / f"{video_id}.%(ext)s")
@@ -294,8 +293,9 @@ def download(
         )
 
     elapsed_find = time.monotonic() - started
-    log.info("socks5_farm: proxy found, downloading",
-             proxy=proxy, find_time_s=f"{elapsed_find:.1f}")
+    log.info(
+        "socks5_farm: proxy found, downloading", proxy=proxy, find_time_s=f"{elapsed_find:.1f}"
+    )
 
     # Phase 2: download through the proxy
     result = _download_via_proxy(video_id, proxy, out_dir, opts)

@@ -67,8 +67,9 @@ def _upper_translator(text, sl, tl):
 
 def test_translate_cues_batch_and_fallback():
     cues = [Cue(0, 1000, "one"), Cue(1000, 2000, "two"), Cue(2000, 3000, "three")]
-    out = captions.translate_cues(cues, "ko", "en", translator=_upper_translator,
-                                  batch_size=3, sleep_s=0)
+    out = captions.translate_cues(
+        cues, "ko", "en", translator=_upper_translator, batch_size=3, sleep_s=0
+    )
     assert [c.text for c in out] == ["ONE", "TWO", "THREE"]
 
 
@@ -80,8 +81,9 @@ def test_translate_cues_sentinel_mismatch_falls_back_per_cue():
         return text + "!"
 
     cues = [Cue(0, 1000, "a"), Cue(1000, 2000, "b")]
-    out = captions.translate_cues(cues, "ko", "en", translator=eats_sentinel,
-                                  batch_size=2, sleep_s=0)
+    out = captions.translate_cues(
+        cues, "ko", "en", translator=eats_sentinel, batch_size=2, sleep_s=0
+    )
     assert [c.text for c in out] == ["a!", "b!"]
 
 
@@ -90,8 +92,9 @@ def test_translate_cues_retries_then_raises():
         raise RuntimeError("boom")
 
     with pytest.raises(RuntimeError):
-        captions.translate_cues([Cue(0, 1, "x")], "ko", "en",
-                                translator=always_fail, sleep_s=0, retries=2)
+        captions.translate_cues(
+            [Cue(0, 1, "x")], "ko", "en", translator=always_fail, sleep_s=0, retries=2
+        )
 
 
 SRT_HEAD = re.compile(r"^\d+\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\n", re.M)

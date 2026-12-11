@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
 from ._ytdlp_base import build_opts
+from .base import MethodResult
 
 NAME = "ytdlp_audio_only"
 
@@ -38,7 +38,7 @@ def download(
         outtmpl=outtmpl,
         extra={
             "merge_output_format": None,  # no merge for audio
-            "postprocessor_args": {},      # no +faststart for audio
+            "postprocessor_args": {},  # no +faststart for audio
         },
     )
 
@@ -46,9 +46,7 @@ def download(
 
     def _progress_hook(d: dict) -> None:
         if d.get("status") == "downloading":
-            bytes_seen["value"] = max(
-                bytes_seen["value"], d.get("downloaded_bytes", 0)
-            )
+            bytes_seen["value"] = max(bytes_seen["value"], d.get("downloaded_bytes", 0))
         elif d.get("status") == "finished":
             bytes_seen["value"] = max(
                 bytes_seen["value"],
@@ -60,6 +58,7 @@ def download(
 
     try:
         import yt_dlp
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
     except Exception as e:

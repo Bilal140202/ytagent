@@ -21,7 +21,12 @@ def _fake_info():
             "captions": {
                 "playerCaptionsTracklistRenderer": {
                     "captionTracks": [
-                        {"languageCode": "ko", "kind": "asr", "baseUrl": "https://x", "isTranslatable": True}
+                        {
+                            "languageCode": "ko",
+                            "kind": "asr",
+                            "baseUrl": "https://x",
+                            "isTranslatable": True,
+                        }
                     ]
                 }
             },
@@ -34,9 +39,14 @@ def test_cli_subtitles_writes_srt(monkeypatch, tmp_path):
 
     def fake_build(info, **kwargs):
         return captions_mod.SubtitleResult(
-            video_id="VIDEOID1234", title="T", source_lang="ko", target_lang="en",
-            cue_count=1, srt="1\n00:00:00,000 --> 00:00:01,000\nHello.\n",
-            translated=True, caption_kind="asr",
+            video_id="VIDEOID1234",
+            title="T",
+            source_lang="ko",
+            target_lang="en",
+            cue_count=1,
+            srt="1\n00:00:00,000 --> 00:00:01,000\nHello.\n",
+            translated=True,
+            caption_kind="asr",
         )
 
     monkeypatch.setattr(captions_mod, "build_subtitles", fake_build)

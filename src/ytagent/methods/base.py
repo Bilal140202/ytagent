@@ -20,7 +20,7 @@ class MethodResult:
     reason: str | None = None
     duration_ms: int = 0
     bytes_downloaded: int = 0
-    method: str = ""              # filled by Orchestrator from METHOD_REGISTRY
+    method: str = ""  # filled by Orchestrator from METHOD_REGISTRY
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -34,16 +34,15 @@ class Method(Protocol):
         video_id: str,
         out_dir: Path,
         opts: dict[str, Any] | None = None,
-    ) -> MethodResult:
-        ...
+    ) -> MethodResult: ...
 
 
 def default_opts(**overrides: Any) -> dict[str, Any]:
     """Return the default opts dict with optional overrides."""
     opts: dict[str, Any] = {
-        "timeout": 180,           # per-method hard cap in seconds
-        "format": None,           # method-specific default if None
-        "proxy": None,            # HTTP proxy URL (e.g. WARP sidecar)
+        "timeout": 180,  # per-method hard cap in seconds
+        "format": None,  # method-specific default if None
+        "proxy": None,  # HTTP proxy URL (e.g. WARP sidecar)
         "verbose": False,
     }
     opts.update(overrides)

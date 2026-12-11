@@ -1,4 +1,13 @@
-"""Structured logger — JSONL to stderr + rich-formatted summary to stdout.
+"""Structured logger — one line per event, always on stderr.
+
+Format follows the consumer, not the author:
+
+  * stderr is a terminal  -> human-readable lines ("WARN  method failed  ...")
+  * stderr is piped/file  -> JSONL, one object per line, for agents and tools
+
+Force either with YTAGENT_LOG=text or YTAGENT_LOG=json. stdout stays empty
+except for the command's own result, so `ytagent download ... --json` can be
+piped straight into a JSON parser.
 
 Every log line carries: ts, level, trace_id, msg, plus any extra fields.
 The trace_id ties all log lines for a single download() call together.
@@ -10,6 +19,7 @@ system must not crash because the logger is broken.
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import uuid
@@ -20,6 +30,7 @@ from typing import Any
 try:
     from rich.console import Console
     from rich.panel import Panel
+
     _RICH_AVAILABLE = True
 except ImportError:  # pragma: no cover
     _RICH_AVAILABLE = False
@@ -37,8 +48,21 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
+def use_jsonl() -> bool:
+    """JSONL when stderr is not a terminal (agents, CI, files); text otherwise."""
+    mode = os.environ.get("YTAGENT_LOG", "").strip().lower()
+    if mode == "json":
+        return True
+    if mode == "text":
+        return False
+    try:
+        return not sys.stderr.isatty()
+    except Exception:  # pragma: no cover - stderr without isatty
+        return True
+
+
 def _emit(level: str, msg: str, trace_id: str | None, fields: dict[str, Any]) -> None:
-    """Emit one structured log line. JSONL to stderr, rich summary to stdout."""
+    """Emit exactly one line for this event, to stderr."""
     record = {
         "ts": _now_iso(),
         "level": level,
@@ -48,27 +72,14 @@ def _emit(level: str, msg: str, trace_id: str | None, fields: dict[str, Any]) ->
     }
     with _lock:
         try:
-            sys.stderr.write(json.dumps(record, default=str) + "\n")
+            if use_jsonl():
+                sys.stderr.write(json.dumps(record, default=str) + "\n")
+            else:
+                bits = " ".join(f"{k}={v}" for k, v in fields.items())
+                sys.stderr.write(f"{level:<7} {msg}" + (f"  {bits}" if bits else "") + "\n")
             sys.stderr.flush()
         except Exception:
             pass  # never raise from logging
-
-        if _console is not None and level in {"INFO", "WARN", "ERROR", "SUCCESS"}:
-            try:
-                style = {
-                    "INFO": "cyan",
-                    "WARN": "yellow",
-                    "ERROR": "red",
-                    "SUCCESS": "green",
-                }.get(level, "white")
-                extra = ""
-                if fields:
-                    bits = [f"{k}={v}" for k, v in fields.items() if k != "skill"]
-                    if bits:
-                        extra = "  " + " ".join(bits[:4])
-                _console.print(f"[{style}][{level}][/{style}] {msg}[dim]{extra}[/dim]", file=sys.stderr)
-            except Exception:
-                pass
 
 
 def info(msg: str, *, trace_id: str | None = None, **fields: Any) -> None:
@@ -88,8 +99,8 @@ def success(msg: str, *, trace_id: str | None = None, **fields: Any) -> None:
 
 
 def debug(msg: str, *, trace_id: str | None = None, **fields: Any) -> None:
-    """Debug goes to stderr JSONL only (no rich stdout) unless YTAGENT_DEBUG=1."""
-    if _emit is None:
+    """Debug lines are only written when YTAGENT_DEBUG=1."""
+    if os.environ.get("YTAGENT_DEBUG", "") not in {"1", "true", "yes"}:
         return
     record = {
         "ts": _now_iso(),

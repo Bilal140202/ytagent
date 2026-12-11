@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
+from ..utils.net import DEFAULT_UA, make_session, safe_request
 from .base import MethodResult
-from ..utils.net import make_session, safe_request, DEFAULT_UA
 
 NAME = "innertube_direct"
 
@@ -62,7 +62,9 @@ INNERTUBE_CLIENTS = {
 }
 
 
-def _try_client(client_key: str, video_id: str, out_dir: Path, session, proxy: str | None) -> MethodResult:
+def _try_client(
+    client_key: str, video_id: str, out_dir: Path, session, proxy: str | None
+) -> MethodResult:
     """Try a single innertube client. Returns MethodResult."""
     started = time.monotonic()
     client_cfg = INNERTUBE_CLIENTS[client_key]
@@ -264,8 +266,7 @@ def download(
             return result
         if result.extra.get("salvage"):
             last_salvage = result.extra["salvage"]
-        log.debug("innertube_direct sub-method failed",
-                  client=client_key, reason=result.reason)
+        log.debug("innertube_direct sub-method failed", client=client_key, reason=result.reason)
 
     return MethodResult(
         ok=False,

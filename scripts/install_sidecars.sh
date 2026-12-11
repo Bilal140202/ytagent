@@ -7,11 +7,11 @@
 #
 # Usage:
 #   bash scripts/install_sidecars.sh
-#   nohup node /home/z/bgutil-ytdlp-pot-provider/server/build/main.js --port 4416 &
+#   nohup node "$BGUTIL_HOME/server/build/main.js" --port 4416 &
 
 set -euo pipefail
 
-BGUTIL_HOME="${BGUTIL_HOME:-/home/z/bgutil-ytdlp-pot-provider}"
+BGUTIL_HOME="${YTAGENT_BGUTIL_HOME:-${BGUTIL_HOME:-$HOME/.local/share/ytagent/bgutil}}"
 
 echo "=== Installing BGutil POT provider ==="
 

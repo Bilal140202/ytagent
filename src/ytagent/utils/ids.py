@@ -67,7 +67,11 @@ def parse_youtube_url(url: str) -> str | None:
     query = parse_qs(parsed.query or "")
 
     # Standard watch URL.
-    if host.endswith("youtube.com") or host.endswith("youtu.be") or host.endswith("youtube-nocookie.com"):
+    if (
+        host.endswith("youtube.com")
+        or host.endswith("youtu.be")
+        or host.endswith("youtube-nocookie.com")
+    ):
         # youtu.be/<ID>
         if host == "youtu.be":
             m = _VIDEO_ID_RE.match(path.strip("/"))

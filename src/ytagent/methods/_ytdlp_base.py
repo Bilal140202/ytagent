@@ -8,8 +8,8 @@ anywhere in the process, so the BGutil POT provider plugin is auto-loaded.
 This is what enables downloads from datacenter IPs that YouTube would
 otherwise block with "Sign in to confirm you're not a bot" (LOGIN_REQUIRED).
 
-The BGutil server source must be present at /home/z/bgutil-ytdlp-pot-provider/server/
-(see scripts/install_sidecars.sh or the manual clone+build steps in README.md).
+The BGutil server source lives wherever `ytagent setup` put it
+(`$YTAGENT_BGUTIL_HOME`, default ~/.local/share/ytagent/bgutil).
 The HTTP server at 127.0.0.1:4416 is preferred if running; otherwise the
 script-node fallback (spawning `node generate_once.js` per call) is used.
 """
@@ -17,21 +17,24 @@ script-node fallback (spawning `node generate_once.js` per call) is used.
 from __future__ import annotations
 
 import os
-import shutil
+import site
 from pathlib import Path
 from typing import Any
+
+from .. import paths
 
 # --- Auto-load the BGutil POT provider plugin ---
 # yt_dlp reads YTDLP_PLUGIN_DIRS at import time. We set it before any
 # `import yt_dlp` happens anywhere in the process.
 
-_BGUTIL_SERVER_PATH = Path("/home/z/bgutil-ytdlp-pot-provider/server")
-_PLUGIN_DIRS = []
+_BGUTIL_SERVER_PATH = paths.bgutil_home() / "server"
+_PLUGIN_DIRS: list[str] = []
 
 # The bgutil-ytdlp-pot-provider pip package installs a yt_dlp_plugins dir.
 # Find it and add to YTDLP_PLUGIN_DIRS.
 try:
     import bgutil_ytdlp_pot_provider as _bgutil_pkg
+
     _pkg_dir = Path(_bgutil_pkg.__file__).parent
     # The plugin entry point is typically in a yt_dlp_plugins subdir.
     for candidate in [_pkg_dir / "yt_dlp_plugins", _pkg_dir.parent / "yt_dlp_plugins"]:
@@ -41,10 +44,19 @@ try:
 except ImportError:
     pass
 
-# Also add the venv's yt_dlp_plugins dir if present.
-_venv_plugins = Path("/home/z/.venv/lib/python3.12/site-packages/yt_dlp_plugins")
-if _venv_plugins.exists():
-    _PLUGIN_DIRS.append(str(_venv_plugins))
+# Also add the plugin dir of the interpreter actually running us (venv or
+# system site-packages), whatever its path and Python version.
+try:
+    _site_dirs = list(site.getsitepackages())
+    _user_site = site.getusersitepackages()
+    if isinstance(_user_site, str):
+        _site_dirs.append(_user_site)
+except Exception:  # pragma: no cover - exotic interpreters
+    _site_dirs = []
+for _site_dir in _site_dirs:
+    _candidate = Path(_site_dir) / "yt_dlp_plugins"
+    if _candidate.exists() and str(_candidate) not in _PLUGIN_DIRS:
+        _PLUGIN_DIRS.append(str(_candidate))
 
 # Set the env var if we found any plugin dirs.
 if _PLUGIN_DIRS:
@@ -95,6 +107,7 @@ BASE_OPTS: dict[str, Any] = {
 def bgutil_http_server_running() -> bool:
     """Check if the BGutil HTTP server is reachable on 127.0.0.1:4416."""
     import requests
+
     try:
         r = requests.get("http://127.0.0.1:4416/ping", timeout=2)
         return r.status_code == 200
@@ -140,9 +153,7 @@ def build_opts(
             # Use script-node mode (spawns node per call, slower but works
             # without the HTTP sidecar).
             if _BGUTIL_SERVER_PATH.exists():
-                bgutil_args["script_path"] = str(
-                    _BGUTIL_SERVER_PATH / "build" / "generate_once.js"
-                )
+                bgutil_args["script_path"] = str(_BGUTIL_SERVER_PATH / "build" / "generate_once.js")
         if bgutil_args:
             extractor_args["youtubepot-bgutilhttp"] = bgutil_args
             extractor_args["youtubepot-bgutilscript-node"] = {

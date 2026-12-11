@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
 from ._ytdlp_base import build_opts
+from .base import MethodResult
 
 NAME = "ytdlp_jsless"
 
@@ -55,6 +55,7 @@ def download(
 
     try:
         import yt_dlp
+
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
     except Exception as e:

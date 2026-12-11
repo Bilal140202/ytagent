@@ -31,8 +31,8 @@ These constraints are **the contract**. They were given by the user at project i
 5. **Verification is mandatory.**
    A downloaded file is not "done" until the Verifier has confirmed it is a real, playable video: file exists, size > 1 MB, magic bytes are a known video container, `ffprobe` succeeds, duration > 0, and (for MP4) the `moov` atom is present and intact. A 0-byte file or a truncated download is a failure that triggers the next fallback tier.
 
-6. **Files always go under `/home/z/my-project/` (or a path the caller explicitly passed).**
-   Never write to `/tmp`, `~`, or any system directory. The default download directory is `/home/z/my-project/ytagent/downloads/`. Override with `--out-dir`.
+6. **Files go only where the caller's settings say.**
+   Two writable locations: the output directory (`--out-dir`, `YTAGENT_OUT_DIR`, default `./downloads`) and the state directory (`--state-dir`, `YTAGENT_STATE_DIR`, default `~/.local/state/ytagent`). Every default is computed in `src/ytagent/paths.py`; never hard-code an absolute path in code, docs or scripts.
 
 7. **Truth is a file on disk, not a feeling.**
    `state/truth.json` records which methods have historically worked from this environment, ranked by observed success ratio. The Truth Agent reads it before every download to decide the order of methods. The Orchestrator appends observations to `state/observations.jsonl` after every attempt. Over time the system learns what works *for this specific IP / region / time-of-day*.
@@ -57,6 +57,8 @@ ytdl-agent/
 ├── src/ytagent/
 │   ├── __init__.py
 │   ├── cli.py                    # the `ytagent` CLI entry point (click-based)
+│   ├── paths.py                  # every default path, in one place, env-overridable
+│   ├── doctor.py                 # environment preflight behind `ytagent doctor`
 │   ├── orchestrator.py           # the main loop — tries methods in order, hands to Verifier
 │   ├── log.py                    # structured logger (JSONL + console via rich)
 │   ├── state.py                  # truth.json + observations.jsonl atomic read/write
@@ -181,7 +183,7 @@ Tier 8  invidious             curl-style redirect to /latest_version?id=<id>&ita
 2. **Thou shalt not call an LLM at runtime.**
 3. **Thou shalt not skip the Verifier.** A download is not done until verified.
 4. **Thou shalt not stop at the first failure.** Walk the chain.
-5. **Thou shalt not write outside `/home/z/my-project/`.**
+5. **Thou shalt not write outside the output and state directories.**
 6. **Thou shalt not `print()`.** Use the logger.
 7. **Thou shalt not hard-code video IDs in production code.** Test fixtures live in `tests/`.
 8. **Thou shalt not trust a method's self-report.** The Verifier is the source of truth.

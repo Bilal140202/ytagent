@@ -33,13 +33,9 @@
 - **Failure mode**: Default `urllib3` retries are inadequate; we wrap with our own retry layer in `utils/net.py`.
 - **Upgrade policy**: Track upstream; security-driven bumps only.
 
-### 2.3 `python-magic` — file-type detection by magic bytes
+### 2.3 No `python-magic`
 
-- **Pinned version**: `>=0.4.27`.
-- **Why**: The Verifier's check 2 (magic bytes) needs to identify the container format of a downloaded file without trusting the extension. `python-magic` wraps `libmagic`, which is installed on every Linux cloud environment.
-- **Cost**: ~50 KB Python + system `libmagic` (already present).
-- **Failure mode**: `libmagic` database location varies across distros; we set `MAGIC_FILE` env var defensively.
-- **Upgrade policy**: Track upstream.
+The Verifier's magic-byte check reads the first 16 bytes itself and compares them against the container signatures it knows (`src/ytagent/agents/verifier.py`). A `libmagic` binding was in the dependency list until v0.5.0 but was never imported, and it adds a system library that varies by distro. Removed.
 
 ### 2.4 `click` — CLI framework
 
@@ -52,7 +48,7 @@
 ### 2.5 `rich` — terminal output
 
 - **Pinned version**: `>=13.7`.
-- **Why**: Pretty, structured console output (tables, progress, colors) for human-readable logs. Used by the Tester for its summary table and by `log.py` for the stdout summary. JSONL goes to stderr for machine consumption; `rich` goes to stdout for humans.
+- **Why**: Tables and colour for the human-facing commands (`doctor`, `truth show`, `setup --status`, `self-test`). Everything the machine reads is plain text or JSON on stdout; log lines go to stderr in text or JSONL depending on whether stderr is a terminal.
 - **Cost**: ~5 MB.
 - **Failure mode**: Some terminals don't support 24-bit color; `rich` auto-detects and degrades.
 - **Upgrade policy**: Track upstream.
@@ -61,8 +57,8 @@
 
 ### 3.1 `bgutil-ytdlp-pot-provider` — PO Token provider plugin
 
-- **Install**: `pip install bgutil-ytdlp-pot-provider` AND run the Docker container `brainicism/bgutil-ytdlp-pot-provider:latest` on `127.0.0.1:4416`.
-- **Why**: When YouTube tightens and the JS-less clients (`visionos`, `android_vr`) start requiring POTs, this plugin auto-mints them via BotGuard attestation in Node.js. We don't need it today (the default chain works), but we keep the install path documented.
+- **Install**: `ytagent setup` clones the server, installs its Node dependencies, compiles it and starts it on `127.0.0.1:4416`; the `bgutil-ytdlp-pot-provider` Python plugin is already a package dependency. The Docker image in `docker-compose.sidecars.yml` is an alternative.
+- **Why**: When YouTube tightens and the JS-less clients (`visionos`, `android_vr`) start requiring POTs, this plugin mints them via BotGuard attestation in Node.js. On datacenter IPs it is the difference between a download and `LOGIN_REQUIRED`.
 - **Cost**: ~20 MB Python + ~150 MB Docker container.
 - **Failure mode**: The Node.js process is slow on first call (~3 s for attestation) and can crash on YouTube-side BotGuard changes.
 - **Upgrade policy**: Track upstream; bump alongside yt-dlp.

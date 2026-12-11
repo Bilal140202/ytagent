@@ -10,7 +10,7 @@
 
 **Activities:**
 - Three parallel research agents investigate: (a) yt-dlp internals + alternative methods, (b) multi-agent orchestration patterns, (c) Innertube API + bypass methods.
-- Findings appended to `/home/z/my-project/worklog.md`.
+- Findings appended to the project worklog.
 - Six documentation files authored: `CLAUDE.md`, `agents.md`, `techstack.md`, `phases.md`, `plan.md`, `skills.md`.
 
 **Definition of done:**

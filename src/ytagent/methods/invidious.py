@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
+from ..utils.net import make_session
 from .base import MethodResult
-from ..utils.net import make_session, safe_request
 
 NAME = "invidious"
 
@@ -34,10 +34,10 @@ NAME = "invidious"
 # googlevideo and streams to us). Most instances disable this; the ones
 # listed here have it enabled as of 2026-08.
 DEFAULT_INSTANCES = [
-    "https://invidious.f5.si",        # PROVEN WORKING — 360p via local=true
-    "https://yewtu.be",                # sometimes works, often Cloudflare-challenged
-    "https://invidious.nerdvpn.de",   # occasionally works
-    "https://inv.nadeko.net",         # occasionally works
+    "https://invidious.f5.si",  # PROVEN WORKING — 360p via local=true
+    "https://yewtu.be",  # sometimes works, often Cloudflare-challenged
+    "https://invidious.nerdvpn.de",  # occasionally works
+    "https://inv.nadeko.net",  # occasionally works
 ]
 
 
@@ -64,8 +64,7 @@ def download(
         result = _try_instance_local(base, video_id, out_dir, session, started)
         if result.ok:
             return result
-        log.debug("invidious instance failed",
-                  instance=base, reason=result.reason)
+        log.debug("invidious instance failed", instance=base, reason=result.reason)
 
     return MethodResult(
         ok=False,
@@ -112,10 +111,11 @@ def _stream_redirect(session, url: str, out_path: Path) -> int:
     - The stream is proxied through Invidious's IP (residential/non-blocked)
     """
     try:
-        with session.get(url, stream=True, timeout=(15, 300), verify=False, allow_redirects=True) as r:
+        with session.get(
+            url, stream=True, timeout=(15, 300), verify=False, allow_redirects=True
+        ) as r:
             if r.status_code != 200:
-                log.debug("invidious stream HTTP",
-                          status=r.status_code, url=url[:80])
+                log.debug("invidious stream HTTP", status=r.status_code, url=url[:80])
                 return 0
             ct = r.headers.get("Content-Type", "")
             if "text/html" in ct:
@@ -123,8 +123,7 @@ def _stream_redirect(session, url: str, out_path: Path) -> int:
                 log.debug("invidious returned HTML", url=url[:80])
                 return 0
             if "video" not in ct and "octet-stream" not in ct:
-                log.debug("invidious returned non-video content-type",
-                          ct=ct, url=url[:80])
+                log.debug("invidious returned non-video content-type", ct=ct, url=url[:80])
                 return 0
             out_path.parent.mkdir(parents=True, exist_ok=True)
             written = 0

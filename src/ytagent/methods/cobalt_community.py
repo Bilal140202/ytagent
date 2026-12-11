@@ -11,6 +11,7 @@ innertube direct, BGutil POT, Piped, Invidious).
 For sustained use, self-host Cobalt on a residential-IP VM with WARP
 (see BYPASS-1 report recommendation #2).
 """
+
 from __future__ import annotations
 
 import time
@@ -18,8 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
 from ..utils.net import make_session, safe_request
+from .base import MethodResult
 
 # Note: log.warning doesn't exist in our logger; use log.warn
 
@@ -127,9 +128,7 @@ def download(
                             f.write(chunk)
             size = out_path.stat().st_size
             if size < 100_000:
-                log.warn(
-                    f"cobalt_community: {inst} produced only {size} bytes (too small)"
-                )
+                log.warn(f"cobalt_community: {inst} produced only {size} bytes (too small)")
                 out_path.unlink(missing_ok=True)
                 continue
             return MethodResult(
@@ -140,9 +139,7 @@ def download(
                 bytes_downloaded=size,
             )
         except Exception as e:
-            log.warn(
-                f"cobalt_community: tunnel download from {inst} failed: {e}"
-            )
+            log.warn(f"cobalt_community: tunnel download from {inst} failed: {e}")
             out_path.unlink(missing_ok=True)
             continue
 

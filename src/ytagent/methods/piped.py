@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
-from .base import MethodResult
-from ..utils.net import make_session, safe_request
 from ..utils.ff import mux_video_audio
+from ..utils.net import make_session, safe_request
+from .base import MethodResult
 
 NAME = "piped"
 
@@ -88,7 +88,9 @@ def _try_instance(
     audio_streams = data.get("audioStreams", []) or []
 
     # Preferred: a muxed mp4 video stream (videoOnly=false).
-    muxed = [v for v in video_streams if not v.get("videoOnly", True) and "mp4" in v.get("mimeType", "")]
+    muxed = [
+        v for v in video_streams if not v.get("videoOnly", True) and "mp4" in v.get("mimeType", "")
+    ]
     if muxed:
         # Pick highest quality muxed.
         muxed.sort(key=lambda v: v.get("quality", 0), reverse=True)
@@ -106,12 +108,18 @@ def _try_instance(
     # Otherwise: separate video and audio, need muxing.
     if video_streams and audio_streams:
         # Pick best mp4 video-only.
-        v_mp4 = [v for v in video_streams if v.get("videoOnly", True) and "mp4" in v.get("mimeType", "")]
+        v_mp4 = [
+            v for v in video_streams if v.get("videoOnly", True) and "mp4" in v.get("mimeType", "")
+        ]
         v_mp4.sort(key=lambda v: v.get("quality", 0), reverse=True)
         if v_mp4:
             v = v_mp4[0]
             # Pick best m4a audio.
-            a_m4a = [a for a in audio_streams if "mp4" in a.get("mimeType", "") or "m4a" in a.get("mimeType", "")]
+            a_m4a = [
+                a
+                for a in audio_streams
+                if "mp4" in a.get("mimeType", "") or "m4a" in a.get("mimeType", "")
+            ]
             a_m4a.sort(key=lambda a: a.get("bitrate", 0), reverse=True)
             if a_m4a:
                 a = a_m4a[0]
@@ -120,19 +128,15 @@ def _try_instance(
                 out_path = out_dir / f"{video_id}.mp4"
                 vb = _stream_url(session, v["url"], v_path)
                 ab = _stream_url(session, a["url"], a_path)
-                if vb > 0 and ab > 0:
-                    if mux_video_audio(v_path, a_path, out_path, timeout=120):
-                        try:
-                            v_path.unlink(missing_ok=True)
-                            a_path.unlink(missing_ok=True)
-                        except Exception:
-                            pass
-                        return MethodResult(
-                            ok=True,
-                            path=str(out_path),
-                            duration_ms=int((time.monotonic() - started) * 1000),
-                            bytes_downloaded=vb + ab,
-                        )
+                if vb > 0 and ab > 0 and mux_video_audio(v_path, a_path, out_path, timeout=120):
+                    for leftover in (v_path, a_path):
+                        leftover.unlink(missing_ok=True)
+                    return MethodResult(
+                        ok=True,
+                        path=str(out_path),
+                        duration_ms=int((time.monotonic() - started) * 1000),
+                        bytes_downloaded=vb + ab,
+                    )
 
     return MethodResult(
         ok=False,

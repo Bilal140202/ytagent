@@ -27,7 +27,6 @@ Cost: Free for public repos (2,000 minutes/month for private, unlimited for publ
 from __future__ import annotations
 
 import io
-import json
 import os
 import time
 import zipfile
@@ -35,8 +34,8 @@ from pathlib import Path
 from typing import Any
 
 from .. import log
+from ..utils.net import DEFAULT_UA, make_session, safe_request
 from .base import MethodResult
-from ..utils.net import make_session, safe_request, DEFAULT_UA
 
 NAME = "github_actions_farm"
 
@@ -70,7 +69,9 @@ def _github_api(
         "User-Agent": DEFAULT_UA,
     }
     return safe_request(
-        session, method, url,
+        session,
+        method,
+        url,
         headers=headers,
         json=json_body,
         timeout=timeout,
@@ -92,9 +93,11 @@ def _trigger_workflow(
     }
     resp = _github_api(session, "POST", path, token, json_body=body)
     if resp is None or resp.status_code != 204:
-        log.warn("github_actions_farm: failed to trigger workflow",
-                 status=resp.status_code if resp else "no response",
-                 body=resp.text[:200] if resp else "")
+        log.warn(
+            "github_actions_farm: failed to trigger workflow",
+            status=resp.status_code if resp else "no response",
+            body=resp.text[:200] if resp else "",
+        )
         return None
 
     log.info("github_actions_farm: workflow triggered, waiting for run to start")
@@ -102,14 +105,17 @@ def _trigger_workflow(
     time.sleep(5)
 
     # Poll for the latest run
-    for attempt in range(20):
+    for _attempt in range(20):
         path = f"/repos/{owner}/{repo}/actions/runs?per_page=5"
         resp = _github_api(session, "GET", path, token)
         if resp and resp.status_code == 200:
             data = resp.json()
             runs = data.get("workflow_runs", [])
             for run in runs:
-                if run.get("name") == "YT Download Farm" or "download" in run.get("name", "").lower():
+                if (
+                    run.get("name") == "YT Download Farm"
+                    or "download" in run.get("name", "").lower()
+                ):
                     return run.get("id")
         time.sleep(3)
 
@@ -131,11 +137,11 @@ def _wait_for_completion(
             conclusion = data.get("conclusion")
             if status == "completed":
                 return conclusion
-            log.debug("github_actions_farm: waiting",
-                      status=status, run_id=run_id)
+            log.debug("github_actions_farm: waiting", status=status, run_id=run_id)
         time.sleep(POLL_INTERVAL)
-    log.warn("github_actions_farm: timed out waiting for completion",
-             run_id=run_id, timeout=timeout)
+    log.warn(
+        "github_actions_farm: timed out waiting for completion", run_id=run_id, timeout=timeout
+    )
     return None
 
 
@@ -172,8 +178,7 @@ def _download_artifact(
     try:
         r = session.get(archive_url, headers=headers, timeout=300, stream=False, verify=False)
         if r.status_code != 200:
-            log.warn("github_actions_farm: artifact download failed",
-                     status=r.status_code)
+            log.warn("github_actions_farm: artifact download failed", status=r.status_code)
             return None
     except Exception as e:
         log.warn("github_actions_farm: artifact download error", error=str(e))
@@ -231,8 +236,7 @@ def download(
     video_url = f"https://www.youtube.com/watch?v={video_id}"
 
     # Step 1: trigger the workflow
-    log.info("github_actions_farm: triggering workflow",
-             owner=owner, repo=repo, video_id=video_id)
+    log.info("github_actions_farm: triggering workflow", owner=owner, repo=repo, video_id=video_id)
     run_id = _trigger_workflow(session, token, owner, repo, workflow, video_url)
     if run_id is None:
         return MethodResult(
@@ -269,8 +273,9 @@ def download(
 
     size = Path(video_path).stat().st_size
     elapsed = time.monotonic() - started
-    log.success("github_actions_farm: downloaded",
-                path=video_path, size=size, elapsed_s=f"{elapsed:.1f}")
+    log.success(
+        "github_actions_farm: downloaded", path=video_path, size=size, elapsed_s=f"{elapsed:.1f}"
+    )
 
     return MethodResult(
         ok=True,
